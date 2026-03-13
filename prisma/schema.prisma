@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id    Int    @id @default(autoincrement())
+  name  String
+  price Float  // Storing as float since cart has 299, 450
+  image String
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id            String   @id // Razorpay order_id
+  receipt       String   @unique
+  amount        Float    // Total amount in INR (can be float or int, we'll use float)
+  status        String   // "CREATED", "PAID", "FAILED"
+  shippingFee   Float
+  discount      Float
+  customerName  String
+  customerEmail String
+  customerPhone String
+  address       String
+  city          String
+  state         String
+  pinCode       String
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         OrderItem[]
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   String
+  productId Int
+  quantity  Int
+  price     Float   // Price of product at time of order
+
+  order     Order   @relation(fields: [orderId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+}
