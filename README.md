@@ -55,21 +55,21 @@ ecoyaan-checkout/
 │   ├── payment/page.tsx            # Razorpay payment modal integration
 │   ├── success/page.tsx            # Order confirmation page with route guard
 │   └── api/
-│       ├── cart/route.ts           # GET: fetches products from Aiven
+│       ├── cart/route.ts           # GET: fetches products from Aiven (used as a standalone API endpoint; the home page uses Prisma directly)
 │       ├── orders/route.ts         # POST: creates Razorpay order + persists to DB
 │       └── webhooks/razorpay/route.ts  # POST: verifies signature, marks order PAID
 ├── components/ui/                  # Reusable design system: Button, Input, Card, Stepper, etc.
 ├── store/useCheckoutStore.ts       # Zustand store with localStorage persistence
 ├── lib/
 │   ├── prisma.ts                   # Prisma client singleton (prevents connection leaks in dev)
-│   ├── schemas.ts                  # Zod validation schemas (shared across frontend and API)
+│   ├── schemas.ts                  # Zod validation schemas for the shipping address form (frontend)
 │   ├── utils.ts                    # Tailwind class merging utility
 │   └── currency.ts                 # INR currency formatter
 ├── prisma/
 │   ├── schema.prisma               # Database schema: Product, Order, OrderItem
 │   └── seed.ts                     # Seeds mock product catalog into Aiven
 └── data/
-    └── cart.json                   # Retained for reference; no longer used in the app
+    └── cart.json                   # Leftover from initial scaffolding; superseded by the Aiven DB
 ```
 
 ---
@@ -82,9 +82,10 @@ Three tables in Aiven PostgreSQL, managed via Prisma:
 - `id`, `name`, `price`, `image`
 
 **Order** — one record per checkout attempt, keyed by Razorpay's order ID.
-- `id` (Razorpay order_id), `receipt`, `amount`, `status` ("CREATED" or "PAID")
+- `id` (Razorpay order_id), `receipt`, `amount`, `status` ("CREATED", "PAID", or "FAILED")
 - `customerName`, `customerEmail`, `customerPhone`
-- `city`, `state`, `pinCode`, `shippingFee`, `discount`
+- `address` (concatenated string), `city`, `state`, `pinCode`, `shippingFee`, `discount`
+- `createdAt`, `updatedAt` (auto-managed timestamps)
 
 **OrderItem** — line items linking an order to the products purchased.
 - `orderId`, `productId`, `quantity`, `price` (snapshot at time of purchase)
@@ -178,7 +179,7 @@ The Zustand store uses the `persist` middleware to write state to `localStorage`
 - Refreshing the payment page guards the user back to the appropriate step if their state is incomplete.
 - Direct navigation to `/success` without a completed payment redirects to the cart.
 
-This persistence is scoped to the browser session and cleared explicitly when the user resets the cart or completes an order.
+This persistence uses `localStorage`, which survives closing and reopening the browser. It is cleared explicitly when the user resets the cart or completes an order.
 
 ---
 
